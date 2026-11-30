@@ -27,6 +27,9 @@ class AgentHarness:
 
     def agent_think_node(self, state: AgentState) -> AgentState:
         print(f"\n--- [NODE] Agent Thinking (Turn {state.turns + 1}) ---")
+        if not any(isinstance(m, SystemMessage) for m in state.messages):
+            state.messages.insert(0, SystemMessage(content=self.system_prompt))
+
         for attempt in range(5):
             try:
                 response = self.llm.invoke(state.messages)
@@ -64,7 +67,7 @@ class AgentHarness:
 
             # Context Pruning Guardrail (prevents context overflow on small local models)
             result_str = str(result)
-            if len(result_str) > 8000:
+            if len(result_str) > 25000:
                 result_str = result_str[:8000] + "\n... [TRUNCATED BY HARNESS SAFETY LAYER]"
 
             observation_msg = ToolMessage(

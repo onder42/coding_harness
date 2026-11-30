@@ -2,7 +2,6 @@ import os
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
-
 from src.agent.agent_state import AgentState
 from src.agent.graph import AgentHarness
 from src.tools.base import BaseTool
@@ -11,7 +10,7 @@ from src.tools.terminal import BashTool, PersistentBashSandbox
 
 load_dotenv()
 
-workspace_root = "/home/chris/Desktop/coding_harness"
+workspace_root = "/home/chris/Desktop/agent_workspace"
 
 SYSTEM_PROMPT = (
     f"You are a focused local coding worker running inside `{workspace_root}`. "
@@ -19,6 +18,7 @@ SYSTEM_PROMPT = (
     "NEVER use `/testbed` or `/workspace`—those directories do not exist on this machine. "
     "Execute all steps in your current assignment using `run_bash`, `read_file`, and `write_file`. "
     "Directory changes (`cd`) persist across turns. When all steps in your assignment are finished, "
+    "If creating a virtual environment, create .venv and invoke .venv/bin/pip and .venv/bin/python (or source .venv/bin/activate) explicitly."
     "stop calling tools and write a brief 2-sentence summary of what you built or verified."
 )
 
@@ -37,7 +37,7 @@ if __name__ == "__main__":
     base_llm = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash-lite",
     temperature=0,
-    timeout=60,
+    timeout=120,
     max_retries=2,
     )
 
@@ -47,7 +47,7 @@ if __name__ == "__main__":
         llm=base_llm,
         tools=active_tools,
         system_prompt=SYSTEM_PROMPT,
-        max_turns=15,
+        max_turns=18,
     )
 
     try:
