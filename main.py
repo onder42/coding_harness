@@ -5,7 +5,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from src.agent.agent_state import AgentState
 from src.agent.graph import AgentHarness
 from src.tools.base import BaseTool
-from src.tools.file_system import ReadFileTool, WriteFileTool
+from src.tools.file_system import ListFilesTool, ReadFileTool, ReadFilesTool, WriteFileTool, EditFileTool
 from src.tools.terminal import BashTool, PersistentBashSandbox
 
 load_dotenv()
@@ -13,14 +13,16 @@ load_dotenv()
 workspace_root = "/home/chris/Desktop/agent_workspace"
 
 SYSTEM_PROMPT = (
-    f"You are a focused local coding worker running inside `{workspace_root}`. "
-    "Use ONLY relative paths (e.g., `test_project/test_task_manager.py`). "
-    "NEVER use `/testbed` or `/workspace`—those directories do not exist on this machine. "
-    "Execute all steps in your current assignment using `run_bash`, `read_file`, and `write_file`. "
-    "Directory changes (`cd`) persist across turns. When all steps in your assignment are finished, "
-    "If creating a virtual environment, create .venv and invoke .venv/bin/pip and .venv/bin/python (or source .venv/bin/activate) explicitly."
-    "stop calling tools and write a brief 2-sentence summary of what you built or verified."
+    f"You are a focused local coding worker. Your tools are ALREADY rooted inside `{workspace_root}`—do not run `pwd` or `cd` into `{workspace_root}`. "
+    "Use ONLY relative paths from your current directory (e.g., `src/app.py`). "
+    "When modifying existing code: (1) call `list_files` once first, (2) call `read_files` once with ALL relevant file paths at the same time instead of reading one by one, and (3) edit the target files using `edit_file`. "
+    "Directory changes (`cd`) persist across turns. "
+    "Use `venv/bin/pip` and `venv/bin/python` if a virtual environment is needed. "
+    "When finished, stop calling tools and write a brief 2-sentence summary of what you built or verified."
 )
+
+
+
 
 if __name__ == "__main__":
     # 1. Scope Lockdown: Enforce a dedicated sandbox folder
@@ -30,9 +32,13 @@ if __name__ == "__main__":
     sandbox = PersistentBashSandbox(initial_dir=workspace_root)
     active_tools: list[BaseTool] = [
         BashTool(sandbox),
+        ListFilesTool(sandbox, workspace_root),
         ReadFileTool(sandbox, workspace_root),
+        ReadFilesTool(sandbox, workspace_root),
         WriteFileTool(sandbox, workspace_root),
+        EditFileTool(sandbox, workspace_root),
     ]
+
 
     base_llm = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash-lite",
@@ -47,7 +53,7 @@ if __name__ == "__main__":
         llm=base_llm,
         tools=active_tools,
         system_prompt=SYSTEM_PROMPT,
-        max_turns=18,
+        max_turns=25,
     )
 
     try:

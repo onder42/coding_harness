@@ -94,8 +94,7 @@ class AgentHarness:
         for _ in range(self.max_turns):
             # Step A: Think (Agent Node)
             state = self.agent_think_node(state)
-            for m in state.messages:
-                print(f"\n{m}")
+            print(f"\n{state.messages[-1]}")
 
             # Step B: Decide Route (Conditional Router)
             next_step = self.conditional_router(state)
