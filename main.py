@@ -7,6 +7,7 @@ from src.agent.graph import AgentHarness
 from src.tools.base import BaseTool
 from src.tools.file_system import ListFilesTool, ReadFileTool, ReadFilesTool, WriteFileTool, EditFileTool
 from src.tools.terminal import BashTool, PersistentBashSandbox
+from src.infrastructure.file_handler import FileHandler
 
 load_dotenv()
 
@@ -30,14 +31,17 @@ if __name__ == "__main__":
 
     # 2. Initialize Shared Sandbox & Tools
     sandbox = PersistentBashSandbox(initial_dir=workspace_root)
+    file_handler = FileHandler(sandbox, workspace_root)
+
     active_tools: list[BaseTool] = [
         BashTool(sandbox),
-        ListFilesTool(sandbox, workspace_root),
-        ReadFileTool(sandbox, workspace_root),
-        ReadFilesTool(sandbox, workspace_root),
-        WriteFileTool(sandbox, workspace_root),
-        EditFileTool(sandbox, workspace_root),
+        ListFilesTool(file_handler),
+        ReadFileTool(file_handler),
+        ReadFilesTool(file_handler),
+        WriteFileTool(file_handler),
+        EditFileTool(file_handler),
     ]
+
 
 
     base_llm = ChatGoogleGenerativeAI(
