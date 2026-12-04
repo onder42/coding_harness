@@ -1,31 +1,44 @@
-import os
 import logging
+import os
 
-os.makedirs("data/logs", exist_ok=True)
-formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
 
-# 1. General Activity Logger -> data/app.log + console
-app_logger = logging.getLogger("app")
-app_logger.setLevel(logging.INFO)
-app_logger.propagate = False
+def setup_logging(log_dir: str = "data/logs", console: bool = False) -> tuple[logging.Logger, logging.Logger]:
+    """Initializes application and error loggers with clean file routing."""
+    os.makedirs(log_dir, exist_ok=True)
+    formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
 
-if not app_logger.handlers:
-    app_file = logging.FileHandler("data/logs/app.log")
-    app_file.setFormatter(formatter)
-    console = logging.StreamHandler()
-    console.setFormatter(formatter)
-    app_logger.addHandler(app_file)
-    app_logger.addHandler(console)
+    # 1. General Activity Logger -> data/logs/app.log
+    app_logger = logging.getLogger("harness.app")
+    app_logger.setLevel(logging.INFO)
+    app_logger.propagate = False
 
-# 2. Error-Only Logger -> data/errors.log + console
-error_logger = logging.getLogger("errors")
-error_logger.setLevel(logging.ERROR)
-error_logger.propagate = False
+    if not app_logger.handlers:
+        app_file = logging.FileHandler(os.path.join(log_dir, "app.log"), encoding="utf-8")
+        app_file.setFormatter(formatter)
+        app_logger.addHandler(app_file)
 
-if not error_logger.handlers:
-    err_file = logging.FileHandler("data/logs/errors.log")
-    err_file.setFormatter(formatter)
-    console = logging.StreamHandler()
-    console.setFormatter(formatter)
-    error_logger.addHandler(err_file)
-    error_logger.addHandler(console)
+        if console:
+            stream = logging.StreamHandler()
+            stream.setFormatter(formatter)
+            app_logger.addHandler(stream)
+
+    # 2. Error-Only Logger -> data/logs/errors.log
+    error_logger = logging.getLogger("harness.errors")
+    error_logger.setLevel(logging.ERROR)
+    error_logger.propagate = False
+
+    if not error_logger.handlers:
+        err_file = logging.FileHandler(os.path.join(log_dir, "errors.log"), encoding="utf-8")
+        err_file.setFormatter(formatter)
+        error_logger.addHandler(err_file)
+
+        if console:
+            stream = logging.StreamHandler()
+            stream.setFormatter(formatter)
+            error_logger.addHandler(stream)
+
+    return app_logger, error_logger
+
+
+# Default module-level instances ready to import anywhere
+app_logger, error_logger = setup_logging()

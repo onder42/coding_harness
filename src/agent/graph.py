@@ -2,6 +2,8 @@ from typing import Dict, List
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import SystemMessage, ToolMessage
 import time
+from app_logging.logger import app_logger, error_logger
+
 from src.agent.agent_state import AgentState
 from src.tools.base import BaseTool
 
@@ -48,7 +50,7 @@ class AgentHarness:
 
 
     def execute_tools_node(self, state: AgentState) -> AgentState:
-        """Node: Executes requested tools and appends ToolMessage observations."""
+        """Node: Executes requested tools, logs telemetry, and appends ToolMessage observations."""
         print("--- [NODE] Harness Executing Tools ---")
         last_message = state.messages[-1]
         tool_calls = getattr(last_message, "tool_calls", [])
@@ -59,14 +61,37 @@ class AgentHarness:
             tool_call_id = tool_call["id"]
 
             print(f"[Harness Intercept] Invoking '{function_name}' with: {arguments}")
+            start_time = time.perf_counter()
 
             if function_name in self.tools_registry:
-                result = self.tools_registry[function_name].validate_and_execute(**arguments)
+                try:
+                    result = self.tools_registry[function_name].validate_and_execute(**arguments)
+                except Exception as e:
+                    result = f"Error: Unexpected exception in '{function_name}': {e}"
+                    error_logger.exception(f"Tool '{function_name}' crashed with args={arguments}")
             else:
                 result = f"Error: Tool '{function_name}' is not registered."
 
-            # Context Pruning Guardrail (prevents context overflow on small local models)
+            elapsed_ms = (time.perf_counter() - start_time) * 1000
             result_str = str(result)
+
+            # Detect tool-level or shell-level failures
+            is_error = result_str.startswith(
+                ("Error:", "Security Error:", "Argument Validation Error", "[Exit Code:")
+            )
+            status = "ERROR" if is_error else "OK"
+
+            log_entry = (
+                f"Turn {state.turns} | Tool: {function_name} | Status: {status} | "
+                f"Duration: {elapsed_ms:.1f}ms | Args: {arguments} | OutputChars: {len(result_str)}"
+            )
+            app_logger.info(log_entry)
+
+            if is_error:
+                first_line = result_str.splitlines()[0] if result_str else "Unknown error"
+                error_logger.error(f"{log_entry} | Detail: {first_line}")
+
+            # Context Pruning Guardrail (prevents context overflow on small local models)
             if len(result_str) > 25000:
                 result_str = result_str[:8000] + "\n... [TRUNCATED BY HARNESS SAFETY LAYER]"
 
@@ -78,6 +103,7 @@ class AgentHarness:
             state.add_message(observation_msg)
 
         return state
+
 
     def conditional_router(self, state: AgentState) -> str:
         """Router: Evaluates message objects to route execution paths dynamically."""
