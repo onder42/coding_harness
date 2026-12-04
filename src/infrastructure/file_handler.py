@@ -1,6 +1,6 @@
 import os
 from src.guardrails.security import is_within_workspace
-from src.tools.terminal import PersistentBashSandbox
+from src.infrastructure.terminal_sandbox import PersistentBashSandbox
 
 
 class FileHandler:

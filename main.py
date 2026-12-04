@@ -6,7 +6,8 @@ from src.agent.agent_state import AgentState
 from src.agent.graph import AgentHarness
 from src.tools.base import BaseTool
 from src.tools.file_system import ListFilesTool, ReadFileTool, ReadFilesTool, WriteFileTool, EditFileTool
-from src.tools.terminal import BashTool, PersistentBashSandbox
+from src.infrastructure.terminal_sandbox import PersistentBashSandbox
+from src.tools.terminal import BashTool
 from src.infrastructure.file_handler import FileHandler
 
 load_dotenv()
