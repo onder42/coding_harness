@@ -23,7 +23,7 @@ def test_sandbox_persists_directory_and_env_across_calls(sandbox, tmp_path):
 
 
 def test_sandbox_reports_nonzero_exit_code(sandbox):
-    result = sandbox.execute_command("echo 'bad stuff' && exit 3")
+    result = sandbox.execute_command("bash -c 'echo bad stuff; exit 3'")
     assert result.startswith("[Exit Code: 3]")
     assert "bad stuff" in result
 

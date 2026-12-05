@@ -18,8 +18,7 @@ class PersistentBashSandbox:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
+            bufsize=0,
         )
         self.selector = selectors.DefaultSelector()
         self.selector.register(self.process.stdout, selectors.EVENT_READ)
@@ -28,14 +27,20 @@ class PersistentBashSandbox:
         self.close()
         self._start_process()
 
+    def _send(self, text: str) -> None:
+        self.process.stdin.write(text.encode("utf-8"))
+        self.process.stdin.flush()
+
+    def _readline(self) -> str:
+        raw = self.process.stdout.readline()
+        return raw.decode("utf-8", errors="replace") if raw else ""
+
     def execute_command(self, command: str) -> str:
         command = command.strip()
         if not command:
             return "Error: Empty command."
 
-        full_input = f'{command}\necho "$? {self.sentinel}"\n'
-        self.process.stdin.write(full_input)
-        self.process.stdin.flush()
+        self._send(f'{command}\necho "$? {self.sentinel}"\n')
 
         output_lines = []
         exit_code = 0
@@ -50,11 +55,11 @@ class PersistentBashSandbox:
                     "Background shell was restarted in workspace root."
                 )
 
-            events = self.selector.select(timeout=remaining)
+            events = self.selector.select(timeout=min(0.05, remaining))
             if not events:
                 continue
 
-            line = self.process.stdout.readline()
+            line = self._readline()
             if not line:
                 self._restart_process()
                 return "Error: Shell process terminated unexpectedly and was restarted."
@@ -82,21 +87,19 @@ class PersistentBashSandbox:
         return output if output else "(Command succeeded with no output)"
 
     def _raw_pwd(self) -> str:
-        self.process.stdin.write(f"pwd\necho '{self.sentinel}'\n")
-        self.process.stdin.flush()
+        self._send(f"pwd\necho '{self.sentinel}'\n")
         lines = []
         while True:
-            line = self.process.stdout.readline()
+            line = self._readline()
             if not line or self.sentinel in line:
                 break
             lines.append(line.strip())
         return "".join(lines)
 
     def _raw_cd(self, target_dir: str):
-        self.process.stdin.write(f"cd '{target_dir}'\necho '{self.sentinel}'\n")
-        self.process.stdin.flush()
+        self._send(f"cd '{target_dir}'\necho '{self.sentinel}'\n")
         while True:
-            line = self.process.stdout.readline()
+            line = self._readline()
             if not line or self.sentinel in line:
                 break
 

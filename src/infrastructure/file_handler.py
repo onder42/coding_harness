@@ -48,4 +48,4 @@ class FileHandler:
             for f in sorted(files):
                 rel = os.path.relpath(os.path.join(root, f), current_dir)
                 paths.append(rel)
-        return paths
+        return sorted(paths)
