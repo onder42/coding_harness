@@ -22,21 +22,38 @@ A modular, sandboxed ReAct coding agent harness built with LangChain and Google 
 
 ```text
 coding_harness/
-├── main.py                     # Entry point, system prompt, and interactive CLI loop
+├── main.py                              # Entry point, system prompt, dependency injection & interactive CLI loop
+├── README.md                            # Repository documentation, setup guide, and usage instructions
 ├── app_logging/
-│   └── logger.py               # Application and error logging configuration
+│   ├── __init__.py
+│   └── logger.py                        # Unified logging setup (data/logs/app.log & data/logs/errors.log)
 ├── data/
-│   └── logs/                   # Runtime log files (app.log, errors.log)
-└── src/
-    ├── agent/
-    │   ├── agent_state.py      # Dataclass tracking message history and turn counts
-    │   └── graph.py            # AgentHarness ReAct loop, routing, and retry logic
-    ├── guardrails/
-    │   └── security.py         # Workspace boundary checks, command blocklist, approval prompts
-    └── tools/
-        ├── base.py             # Abstract BaseTool with Pydantic schema validation
-        ├── file_system.py      # list_files, read_file, read_files, write_file, edit_file
-        └── terminal.py         # PersistentBashSandbox and run_bash tool
+│   └── logs/                            # Runtime telemetry & error logs
+├── src/
+│   ├── __init__.py
+│   ├── agent/
+│   │   ├── __init__.py
+│   │   ├── agent_state.py               # AgentState dataclass (message history & turn counter)
+│   │   └── graph.py                     # AgentHarness ReAct loop, routing, retries, truncation & tool logging
+│   ├── guardrails/
+│   │   ├── __init__.py
+│   │   └── security.py                  # Path containment, forbidden token filtering & human approval prompts
+│   ├── infrastructure/
+│   │   ├── __init__.py
+│   │   ├── file_handler.py              # OS-level disk I/O, sorted directory traversal & path resolution
+│   │   └── terminal_sandbox.py          # Unbuffered persistent background bash process with timeout recovery
+│   └── tools/
+│       ├── __init__.py
+│       ├── base.py                      # Abstract BaseTool with Pydantic validation & JSON schema export
+│       ├── file_system.py               # list_files, read_file, read_files, write_file, edit_file
+│       └── terminal.py                  # run_bash tool wrapper
+└── test/
+    ├── __init__.py
+    ├── conftest.py                      # Shared pytest fixtures with automatic sandbox teardown
+    ├── test_security.py                 # Unit tests for path boundaries, command blocklists & approval prompts
+    ├── test_terminal_sandbox.py         # Integration tests for stateful shell, exit codes, escapes & timeouts
+    └── test_file_handler.py             # Tests for sandbox-aware path resolution, disk I/O & ignore filtering
+
 ```
 
 
