@@ -1,3 +1,4 @@
+# src/guardrails/security.py
 import os
 
 FORBIDDEN_TOKENS = [
@@ -8,15 +9,16 @@ FORBIDDEN_TOKENS = [
     ":(){ :|:& };:",
     "chmod",
     "shutdown",
-    "/testbed"
+    "/testbed",
 ]
 
 
 def is_within_workspace(target_path: str, allowed_root: str) -> bool:
     """Ensures file operations stay locked inside your designated sandbox folder."""
-    abs_root = os.path.abspath(allowed_root)
-    abs_target = os.path.abspath(target_path)
-    return os.path.commonpath([abs_root, abs_target]) == abs_root
+    real_root = os.path.realpath(allowed_root)
+    real_target = os.path.realpath(target_path)
+    return os.path.commonpath([real_root, real_target]) == real_root
+
 
 
 def check_command_safety(command: str) -> tuple[bool, str]:

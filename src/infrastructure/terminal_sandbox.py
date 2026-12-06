@@ -1,4 +1,5 @@
 import selectors
+import shlex
 import subprocess
 import time
 from src.guardrails.security import is_within_workspace
@@ -97,11 +98,13 @@ class PersistentBashSandbox:
         return "".join(lines)
 
     def _raw_cd(self, target_dir: str):
-        self._send(f"cd '{target_dir}'\necho '{self.sentinel}'\n")
+        safe_dir = shlex.quote(target_dir)
+        self._send(f"cd {safe_dir}\necho {shlex.quote(self.sentinel)}\n")
         while True:
             line = self._readline()
             if not line or self.sentinel in line:
                 break
+
 
     def get_cwd(self) -> str:
         return self._raw_pwd()

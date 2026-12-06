@@ -1,14 +1,15 @@
+# src/agent/graph.py
 from typing import Dict, List
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import SystemMessage, ToolMessage
 import time
-from app_logging.logger import app_logger, error_logger
 
+from app_logging.logger import app_logger, error_logger
 from src.agent.agent_state import AgentState
 from src.tools.base import BaseTool
 
-
 RETRY_CODES = ("503", "504", "429", "UNAVAILABLE", "DEADLINE_EXCEEDED")
+
 
 class AgentHarness:
     def __init__(
@@ -20,15 +21,26 @@ class AgentHarness:
     ):
         self.tools_registry: Dict[str, BaseTool] = {tool.name: tool for tool in tools}
         tools_schema = [tool.to_json_schema() for tool in tools]
-        
+
         # Bind schemas to the injected model instance
         self.llm = llm.bind_tools(tools_schema)
         self.system_prompt = system_prompt
         self.max_turns = max_turns
 
+    @staticmethod
+    def _format_log_args(arguments: dict, max_val_len: int = 120) -> dict:
+        """Truncates oversized string arguments so telemetry logs stay compact."""
+        sanitized = {}
+        for k, v in arguments.items():
+            if isinstance(v, str) and len(v) > max_val_len:
+                sanitized[k] = f"{v[:max_val_len]}... [+{len(v) - max_val_len} chars]"
+            else:
+                sanitized[k] = v
+        return sanitized
 
     def agent_think_node(self, state: AgentState) -> AgentState:
         print(f"\n--- [NODE] Agent Thinking (Turn {state.turns + 1}) ---")
+
         if not any(isinstance(m, SystemMessage) for m in state.messages):
             state.messages.insert(0, SystemMessage(content=self.system_prompt))
 
@@ -41,17 +53,19 @@ class AgentHarness:
             except Exception as e:
                 if any(code in str(e) for code in RETRY_CODES):
                     wait = 3 * (attempt + 1)
-                    print(f"[Harness] Transient API error (attempt {attempt + 1}/5). Retrying in {wait}s...")
+                    print(
+                        f"[Harness] Transient API error (attempt {attempt + 1}/5). Retrying in {wait}s..."
+                    )
                     time.sleep(wait)
                 else:
                     raise
-        raise RuntimeError("Gemini API remained unavailable after 5 retries.")
 
-
+        raise RuntimeError("LLM API remained unavailable after 5 retries.")
 
     def execute_tools_node(self, state: AgentState) -> AgentState:
         """Node: Executes requested tools, logs telemetry, and appends ToolMessage observations."""
         print("--- [NODE] Harness Executing Tools ---")
+
         last_message = state.messages[-1]
         tool_calls = getattr(last_message, "tool_calls", [])
 
@@ -60,15 +74,20 @@ class AgentHarness:
             arguments = tool_call["args"]
             tool_call_id = tool_call["id"]
 
-            print(f"[Harness Intercept] Invoking '{function_name}' with: {arguments}")
+            safe_args = self._format_log_args(arguments)
+            print(f"[Harness Intercept] Invoking '{function_name}' with: {safe_args}")
             start_time = time.perf_counter()
 
             if function_name in self.tools_registry:
                 try:
-                    result = self.tools_registry[function_name].validate_and_execute(**arguments)
+                    result = self.tools_registry[function_name].validate_and_execute(
+                        **arguments
+                    )
                 except Exception as e:
                     result = f"Error: Unexpected exception in '{function_name}': {e}"
-                    error_logger.exception(f"Tool '{function_name}' crashed with args={arguments}")
+                    error_logger.exception(
+                        f"Tool '{function_name}' crashed with args={safe_args}"
+                    )
             else:
                 result = f"Error: Tool '{function_name}' is not registered."
 
@@ -83,7 +102,7 @@ class AgentHarness:
 
             log_entry = (
                 f"Turn {state.turns} | Tool: {function_name} | Status: {status} | "
-                f"Duration: {elapsed_ms:.1f}ms | Args: {arguments} | OutputChars: {len(result_str)}"
+                f"Duration: {elapsed_ms:.1f}ms | Args: {safe_args} | OutputChars: {len(result_str)}"
             )
             app_logger.info(log_entry)
 
@@ -104,10 +123,10 @@ class AgentHarness:
 
         return state
 
-
     def conditional_router(self, state: AgentState) -> str:
         """Router: Evaluates message objects to route execution paths dynamically."""
         last_message = state.messages[-1]
+
         if hasattr(last_message, "tool_calls") and last_message.tool_calls:
             print("-> Router Decision: Tool calls detected. Routing to ACT.")
             return "call_tools"
