@@ -19,7 +19,7 @@ SYSTEM_PROMPT = (
     "Use ONLY relative paths from your current directory (e.g., `src/app.py`). "
     "When modifying existing code: (1) call `list_files` once first, (2) call `read_files` once with ALL relevant file paths at the same time instead of reading one by one, and (3) edit the target files using `edit_file`. "
     "Directory changes (`cd`) persist across turns. "
-    "Use `venv/bin/pip` and `venv/bin/python` if a virtual environment is needed. "
+    "Use `venv/bin/python -m pytest` to run tests and `venv/bin/python` if a virtual environment is needed. "
     "When finished, stop calling tools and write a brief 2-sentence summary of what you built or verified."
 )
 
