@@ -38,6 +38,7 @@ class ReadFilesTool(BaseTool):
         "Prefer this over reading files one by one."
     )
     args_schema = ReadFilesArgs
+    MAX_BATCH_FILE_CHARS = 8000
 
     def __init__(self, file_handler: FileHandler):
         self.file_handler = file_handler
@@ -50,10 +51,19 @@ class ReadFilesTool(BaseTool):
         for file_path in file_paths:
             try:
                 content = self.file_handler.read_file(file_path)
+                if len(content) > self.MAX_BATCH_FILE_CHARS:
+                    omitted = len(content) - self.MAX_BATCH_FILE_CHARS
+                    content = (
+                        f"{content[:self.MAX_BATCH_FILE_CHARS]}\n"
+                        f"... [TRUNCATED IN BATCH: {omitted} chars omitted. "
+                        f"Call read_file('{file_path}') if you need the full file]"
+                    )
                 outputs.append(f"=== {file_path} ===\n{content}")
             except Exception as e:
                 outputs.append(f"=== {file_path} ===\n{e}")
+
         return "\n\n".join(outputs)
+
 
 
 class WriteFileArgs(BaseModel):
