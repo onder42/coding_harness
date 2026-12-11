@@ -1,8 +1,9 @@
+# src/infrastructure/terminal_sandbox.py
 import selectors
 import shlex
 import subprocess
 import time
-from src.guardrails.security import is_within_workspace
+from src.guardrails.security import build_sanitized_env, is_within_workspace
 
 
 class PersistentBashSandbox:
@@ -16,6 +17,7 @@ class PersistentBashSandbox:
         self.process = subprocess.Popen(
             ["bash", "--noprofile", "--norc"],
             cwd=self.workspace_root,
+            env=build_sanitized_env(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -88,7 +90,7 @@ class PersistentBashSandbox:
         return output if output else "(Command succeeded with no output)"
 
     def _raw_pwd(self) -> str:
-        self._send(f"pwd\necho '{self.sentinel}'\n")
+        self._send(f"pwd\necho {shlex.quote(self.sentinel)}\n")
         lines = []
         while True:
             line = self._readline()
@@ -104,7 +106,6 @@ class PersistentBashSandbox:
             line = self._readline()
             if not line or self.sentinel in line:
                 break
-
 
     def get_cwd(self) -> str:
         return self._raw_pwd()

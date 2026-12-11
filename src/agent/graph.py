@@ -1,12 +1,14 @@
 # src/agent/graph.py
+import os
+import time
 from typing import Dict, List
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import ToolMessage
-import time
 
 from app_logging.logger import app_logger, error_logger
 from src.agent.agent_state import AgentState
 from src.agent.context_compiler import ContextCompiler
+from src.guardrails.security import collect_protected_secrets, redact_secrets
 from src.tools.base import BaseTool
 
 RETRY_CODES = ("503", "504", "429", "UNAVAILABLE", "DEADLINE_EXCEEDED")
@@ -21,6 +23,7 @@ class AgentHarness:
         max_turns: int = 15,
         max_tool_output_chars: int = 50000,
         keep_recent_bash: int = 2,
+        workspace_root: str | None = None,
     ):
         self.tools_registry: Dict[str, BaseTool] = {tool.name: tool for tool in tools}
         tools_schema = [tool.to_json_schema() for tool in tools]
@@ -33,6 +36,11 @@ class AgentHarness:
             system_prompt=system_prompt,
             keep_recent_bash=keep_recent_bash,
         )
+
+        env_candidates = [".env"]
+        if workspace_root:
+            env_candidates.append(os.path.join(workspace_root, ".env"))
+        self.protected_secrets = collect_protected_secrets(env_candidates)
 
     @staticmethod
     def _format_log_args(arguments: dict, max_val_len: int = 120) -> dict:
@@ -114,7 +122,7 @@ class AgentHarness:
         raise RuntimeError("LLM API remained unavailable after 5 retries.")
 
     def execute_tools_node(self, state: AgentState) -> AgentState:
-        """Node: Executes requested tools, logs telemetry, and appends ToolMessage observations."""
+        """Node: Executes requested tools, logs telemetry, redacts secrets, and appends ToolMessage observations."""
         print("--- [NODE] Harness Executing Tools ---")
 
         last_message = state.messages[-1]
@@ -143,7 +151,7 @@ class AgentHarness:
                 result = f"Error: Tool '{function_name}' is not registered."
 
             elapsed_ms = (time.perf_counter() - start_time) * 1000
-            result_str = str(result)
+            result_str = redact_secrets(str(result), self.protected_secrets)
 
             is_error = result_str.startswith(
                 ("Error:", "Security Error:", "Argument Validation Error", "[Exit Code:")

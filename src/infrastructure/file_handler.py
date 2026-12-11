@@ -1,5 +1,6 @@
+# src/infrastructure/file_handler.py
 import os
-from src.guardrails.security import is_within_workspace
+from src.guardrails.security import is_sensitive_path, is_within_workspace
 from src.infrastructure.terminal_sandbox import PersistentBashSandbox
 
 
@@ -11,11 +12,15 @@ class FileHandler:
         self.workspace_root = workspace_root
 
     def resolve_path(self, path: str) -> str:
-        """Resolves a path relative to the sandbox's current directory and enforces workspace bounds."""
+        """Resolves a path relative to the sandbox's current directory and enforces workspace & secret bounds."""
         current_dir = self.sandbox.get_cwd()
         resolved = os.path.normpath(os.path.join(current_dir, path))
         if not is_within_workspace(resolved, self.workspace_root):
             raise PermissionError(f"Security Error: '{path}' is outside the allowed workspace.")
+        if is_sensitive_path(resolved):
+            raise PermissionError(
+                f"Security Error: Access to sensitive file '{path}' is blocked by security policy."
+            )
         return resolved
 
     def read_file(self, file_path: str) -> str:
@@ -46,6 +51,9 @@ class FileHandler:
         for root, dirs, files in os.walk(target_dir):
             dirs[:] = [d for d in sorted(dirs) if d not in ignore]
             for f in sorted(files):
-                rel = os.path.relpath(os.path.join(root, f), current_dir)
+                full_path = os.path.join(root, f)
+                if is_sensitive_path(full_path):
+                    continue
+                rel = os.path.relpath(full_path, current_dir)
                 paths.append(rel)
         return sorted(paths)
