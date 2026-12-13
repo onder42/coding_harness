@@ -19,7 +19,7 @@ from src.infrastructure.file_handler import FileHandler
 
 load_dotenv()
 
-workspace_root = "/home/chris/Desktop/agent_workspace"
+workspace_root = "/home/chris/Desktop/project_scanner_v01"
 
 SYSTEM_PROMPT = (
     f"You are a focused local coding worker. Your tools are ALREADY rooted inside `{workspace_root}`—do not run `pwd` or `cd` into `{workspace_root}`. "

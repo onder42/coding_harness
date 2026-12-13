@@ -62,16 +62,34 @@ class ContextCompiler:
 
         return "\n\n".join(kept_parts)
 
-    def _compact_old_ai_message(self, msg: AIMessage) -> AIMessage:
-        """Compacts oversized inline run_bash scripts on older AIMessages without mutating state."""
+    def _compact_ai_message(
+        self,
+        msg: AIMessage,
+        idx: int,
+        is_stale: bool,
+        latest_write_by_path: Dict[str, int],
+    ) -> AIMessage:
+        """Compacts superseded write_file payloads and oversized stale run_bash scripts without mutating state."""
         tool_calls = getattr(msg, "tool_calls", None)
         if not tool_calls:
             return msg
 
         needs_copy = False
         for tc in tool_calls:
-            if tc.get("name") == "run_bash":
-                cmd = tc.get("args", {}).get("command", "")
+            name = tc.get("name")
+            args = tc.get("args", {})
+            if name == "write_file":
+                path = args.get("file_path", "")
+                content = args.get("content", "")
+                if (
+                    isinstance(path, str)
+                    and isinstance(content, str)
+                    and latest_write_by_path.get(path, idx) > idx
+                ):
+                    needs_copy = True
+                    break
+            elif is_stale and name == "run_bash":
+                cmd = args.get("command", "")
                 if isinstance(cmd, str) and len(cmd) > self.max_old_bash_cmd_chars:
                     needs_copy = True
                     break
@@ -81,11 +99,24 @@ class ContextCompiler:
 
         cloned = copy.deepcopy(msg)
         for tc in cloned.tool_calls:
-            if tc.get("name") == "run_bash":
-                cmd = tc.get("args", {}).get("command", "")
+            name = tc.get("name")
+            args = tc.get("args", {})
+            if name == "write_file":
+                path = args.get("file_path", "")
+                content = args.get("content", "")
+                if (
+                    isinstance(path, str)
+                    and isinstance(content, str)
+                    and latest_write_by_path.get(path, idx) > idx
+                ):
+                    args["content"] = (
+                        f"[Superseded by newer write_file to '{path}' ({len(content)} chars omitted)]"
+                    )
+            elif is_stale and name == "run_bash":
+                cmd = args.get("command", "")
                 if isinstance(cmd, str) and len(cmd) > self.max_old_bash_cmd_chars:
                     omitted = len(cmd) - self.max_old_bash_cmd_chars
-                    tc["args"]["command"] = (
+                    args["command"] = (
                         f"{cmd[:self.max_old_bash_cmd_chars]}... [{omitted} chars compacted]"
                     )
         return cloned
@@ -94,15 +125,20 @@ class ContextCompiler:
         compiled: List[BaseMessage] = [self._build_system_message(state)]
         active_messages = [m for m in state.messages if not isinstance(m, SystemMessage)]
 
-        # Pass 1: Track the latest full-content read/write index per file path
-        # Note: edit_file is excluded here so the baseline read_file snapshot remains visible
+        # Pass 1: Track latest full-content read/write per file path and latest write_file AIMessage index
         latest_full_read_by_path: Dict[str, int] = {}
+        latest_write_by_path: Dict[str, int] = {}
         bash_indices: List[int] = []
         ai_indices: List[int] = []
 
         for idx, msg in enumerate(active_messages):
             if isinstance(msg, AIMessage):
                 ai_indices.append(idx)
+                for tc in getattr(msg, "tool_calls", None) or []:
+                    if tc.get("name") == "write_file":
+                        path = tc.get("args", {}).get("file_path")
+                        if isinstance(path, str) and path:
+                            latest_write_by_path[path] = idx
             elif isinstance(msg, ToolMessage):
                 meta = msg.additional_kwargs or {}
                 if msg.name in {"read_file", "read_files", "write_file"}:
@@ -125,10 +161,14 @@ class ContextCompiler:
         # Pass 2: Assemble high-signal message list
         for idx, msg in enumerate(active_messages):
             if isinstance(msg, AIMessage):
-                if idx < stale_ai_cutoff:
-                    compiled.append(self._compact_old_ai_message(msg))
-                else:
-                    compiled.append(msg)
+                compiled.append(
+                    self._compact_ai_message(
+                        msg=msg,
+                        idx=idx,
+                        is_stale=idx < stale_ai_cutoff,
+                        latest_write_by_path=latest_write_by_path,
+                    )
+                )
                 continue
 
             if not isinstance(msg, ToolMessage):
