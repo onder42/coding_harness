@@ -141,7 +141,7 @@ class ContextCompiler:
                             latest_write_by_path[path] = idx
             elif isinstance(msg, ToolMessage):
                 meta = msg.additional_kwargs or {}
-                if msg.name in {"read_file", "read_files", "write_file"}:
+                if msg.name in {"read_files", "write_file"}:
                     for path in meta.get("target_paths", []):
                         latest_full_read_by_path[path] = idx
                 elif msg.name == "run_bash":
@@ -180,7 +180,7 @@ class ContextCompiler:
             receipt: str = meta.get("semantic_receipt", "")
 
             # 1. File reads/writes: Keep full content unless superseded by a newer read/write
-            if msg.name in {"read_file", "read_files", "write_file"} and paths:
+            if msg.name in {"read_files", "write_file"} and paths:  # <--- Removed "read_file" here
                 superseded = {
                     p for p in paths if latest_full_read_by_path.get(p, idx) > idx
                 }

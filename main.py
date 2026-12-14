@@ -8,7 +8,6 @@ from src.agent.graph import AgentHarness
 from src.tools.base import BaseTool
 from src.tools.file_system import (
     ListFilesTool,
-    ReadFileTool,
     ReadFilesTool,
     WriteFileTool,
     EditFileTool,
@@ -41,7 +40,6 @@ if __name__ == "__main__":
     active_tools: list[BaseTool] = [
         BashTool(sandbox),
         ListFilesTool(file_handler),
-        ReadFileTool(file_handler),
         ReadFilesTool(file_handler),
         WriteFileTool(file_handler),
         EditFileTool(file_handler),

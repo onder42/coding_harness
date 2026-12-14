@@ -1,7 +1,10 @@
 # src/guardrails/security.py
 import fnmatch
 import os
-from typing import Dict, Iterable, List, Set
+from typing import Dict, Callable, Iterable, List, Set
+
+
+ApprovalHandler = Callable[[str, str], tuple[bool, str]]
 
 FORBIDDEN_TOKENS = [
     "rm -rf /",
