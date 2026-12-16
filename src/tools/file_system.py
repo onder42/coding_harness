@@ -1,3 +1,4 @@
+import shutil
 import ast
 from pydantic import BaseModel, Field
 from src.guardrails.security import ApprovalHandler, request_human_approval
@@ -169,3 +170,48 @@ class EditFileTool(BaseTool):
         written_path = self.file_handler.write_file(file_path, updated)
         return f"Successfully edited {written_path}"
 
+
+class SearchFilesArgs(BaseModel):
+    query: str = Field(..., description="Exact text or regex pattern to search for across workspace files.")
+    sub_dir: str = Field(default=".", description="Optional subdirectory inside the workspace to search.")
+
+class SearchFilesTool(BaseTool):
+    name = "search_files"
+    description = "Search for a text or regex pattern across files in the workspace and return matching file paths and line numbers."
+    args_schema = SearchFilesArgs
+    MAX_MATCHES = 50
+
+    def __init__(self, file_handler: FileHandler):
+        self.file_handler = file_handler
+
+    def execute(self, query: str, sub_dir: str = ".") -> str:
+        if not query.strip():
+            return "Error: Search query cannot be empty."
+        try:
+            target_dir = self.file_handler.resolve_path(sub_dir)
+        except PermissionError as e:
+            return str(e)
+
+        if shutil.which("rg"):
+            cmd = [
+                "rg", "--line-number", "--no-heading", "--smart-case",
+                "--max-count", "10",
+                "--glob", "!.git/*", "--glob", "!venv/*", "--glob", "!.venv/*",
+                "--glob", "!__pycache__/*", "--glob", "!node_modules/*",
+                query, target_dir,
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+            lines = res.stdout.strip().splitlines()
+        else:
+            lines = []
+            for rel_path in self.file_handler.list_files(sub_dir):
+                content = self.file_handler.read_file(rel_path)
+                for idx, line in enumerate(content.splitlines(), 1):
+                    if query in line:
+                        lines.append(f"{rel_path}:{idx}:{line.strip()}")
+
+        if not lines:
+            return f"No matches found for '{query}'."
+        if len(lines) > self.MAX_MATCHES:
+            return "\n".join(lines[:self.MAX_MATCHES]) + f"\n... ({len(lines) - self.MAX_MATCHES} more matches omitted)"
+        return "\n".join(lines)

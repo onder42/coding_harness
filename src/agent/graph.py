@@ -206,7 +206,16 @@ class AgentHarness:
         """Orchestrates structural ReAct sequences using the injected state."""
         for _ in range(self.max_turns):
             state = self.agent_think_node(state)
-            print(f"\n{state.messages[-1]}")
+
+            with open("state.txt", "a", encoding="utf-8") as f:
+                f.write(f"=== Turn {state.turn + 1} ===\n")
+                for m in state.messages:
+                    print(f"\n{m}")
+                    f.write(f"{m}\n")
+
+                completed = f"\ncompleted task : {state.completed_tasks}\n"
+                print(completed)
+                f.write(f"{completed}\n")
 
             next_step = self.conditional_router(state)
 
