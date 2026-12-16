@@ -57,6 +57,7 @@ if __name__ == "__main__":
         tools=active_tools,
         system_prompt=SYSTEM_PROMPT,
         max_turns=25,
+        workspace_root=workspace_root,
     )
 
     session_state = AgentState()

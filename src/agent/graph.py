@@ -207,9 +207,10 @@ class AgentHarness:
         for _ in range(self.max_turns):
             state = self.agent_think_node(state)
 
+            compiled = self.compiler.compile(state)
             with open("state.txt", "a", encoding="utf-8") as f:
-                f.write(f"=== Turn {state.turn + 1} ===\n")
-                for m in state.messages:
+                f.write(f"=== Turn {state.turns} (raw: {len(state.messages)} -> compiled: {len(compiled)}) ===\n")
+                for m in compiled:
                     print(f"\n{m}")
                     f.write(f"{m}\n")
 
@@ -218,6 +219,7 @@ class AgentHarness:
                 f.write(f"{completed}\n")
 
             next_step = self.conditional_router(state)
+
 
             if next_step == "call_tools":
                 state = self.execute_tools_node(state)
