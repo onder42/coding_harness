@@ -1,5 +1,5 @@
 import shutil
-import ast
+import ast, subprocess
 from pydantic import BaseModel, Field
 from src.guardrails.security import ApprovalHandler, request_human_approval
 from src.infrastructure.file_handler import FileHandler

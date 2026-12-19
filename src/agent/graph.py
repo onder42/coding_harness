@@ -206,12 +206,12 @@ class AgentHarness:
         """Orchestrates structural ReAct sequences using the injected state."""
         for _ in range(self.max_turns):
             state = self.agent_think_node(state)
+            print(state.messages[-1])
 
             compiled = self.compiler.compile(state)
             with open("state.txt", "a", encoding="utf-8") as f:
                 f.write(f"=== Turn {state.turns} (raw: {len(state.messages)} -> compiled: {len(compiled)}) ===\n")
                 for m in compiled:
-                    print(f"\n{m}")
                     f.write(f"{m}\n")
 
                 completed = f"\ncompleted task : {state.completed_tasks}\n"
